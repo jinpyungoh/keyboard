@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>초등학생 키보드 자판 연습</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Nunito:wght@700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Jua', 'Nunito', sans-serif;
+            background-color: #f0f8ff;
+            user-select: none;
+            overflow: hidden; /* 방지 스크롤 */
+        }
+
+        /* 키보드 스타일 */
+        .keyboard-container {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            background: #e2e8f0;
+            padding: 20px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1), inset 0 2px 5px rgba(255,255,255,0.8);
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        .keyboard-row {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .key {
+            position: relative;
+            background-color: #ffffff;
+            border: 2px solid #cbd5e1;
+            border-radius: 12px;
+            height: 60px;
+            min-width: 60px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 4px 0 #cbd5e1, 0 5px 5px rgba(0,0,0,0.15);
+            transition: all 0.1s cubic-bezier(0.4, 0, 0.2, 1);
+            font-size: 1.1rem;
+            color: #334155;
+            cursor: default;
+        }
+
+        /* 듀얼 문자(한/영)가 있는 키 */
+        .key-dual {
+            align-items: flex-start;
+            padding: 5px 8px;
+            justify-content: space-between;
+        }
+        
+        .key-dual .eng {
+            font-family: 'Nunito', sans-serif;
+            align-self: flex-start;
+            font-size: 1.1rem;
+            color: #475569;
+        }
+        
+        .key-dual .kor {
+            font-family: 'Jua', sans-serif;
+            align-self: flex-end;
+            font-size: 1.2rem;
+            color: #ef4444; /* 한글은 빨간색으로 포인트 */
+        }
+
+        /* 특수 키 너비 조정 */
+        .key[data-code="Backspace"] { width: 120px; }
+        .key[data-code="Tab"] { width: 90px; }
+        .key[data-code="Backslash"] { width: 90px; }
+        .key[data-code="CapsLock"] { width: 105px; }
+        .key[data-code="Enter"] { width: 135px; }
+        .key[data-code="ShiftLeft"] { width: 140px; }
+        .key[data-code="ShiftRight"] { width: 160px; }
+        .key[data-code="Space"] { width: 350px; }
+        .key[data-code="ControlLeft"], .key[data-code="ControlRight"], 
+        .key[data-code="AltLeft"], .key[data-code="AltRight"],
+        .key[data-code="MetaLeft"] { width: 80px; }
+
+        /* 눌렸을 때 기본 효과 (물리적 눌림) */
+        .key.active-base {
+            transform: translateY(4px) !important;
+            box-shadow: 0 0 0 #cbd5e1, 0 1px 2px rgba(0,0,0,0.1) !important;
+        }
+
+        /* ==== 선생님이 선택할 수 있는 효과들 ==== */
+        
+        /* 1. 기본 색상 변경 (노란색) */
+        .key.effect-color {
+            background-color: #fde047;
+            border-color: #eab308;
+            color: #854d0e;
+        }
+
+        /* 2. 팝업 확대 (커짐) */
+        .key.effect-zoom {
+            background-color: #a7f3d0;
+            border-color: #10b981;
+            transform: scale(1.25) translateY(2px) !important;
+            z-index: 10;
+            box-shadow: 0 8px 15px rgba(16, 185, 129, 0.4) !important;
+        }
+
+        /* 3. 네온 반짝임 (파란색 불빛) */
+        .key.effect-neon {
+            background-color: #22d3ee;
+            border-color: #06b6d4;
+            color: white;
+            box-shadow: 0 0 15px #22d3ee, 0 0 30px #22d3ee, inset 0 0 10px white !important;
+            text-shadow: 0 0 5px white;
+        }
+        .key.effect-neon .kor, .key.effect-neon .eng { color: white; }
+
+        /* 4. 무지개 색상 (랜덤 화려함) */
+        @keyframes rainbow {
+            0% { background-color: #ff9a9e; }
+            25% { background-color: #fecfef; }
+            50% { background-color: #a1c4fd; }
+            75% { background-color: #c2e9fb; }
+            100% { background-color: #ff9a9e; }
+        }
+        .key.effect-rainbow {
+            animation: rainbow 1s infinite;
+            border-color: #fff;
+            color: #333;
+        }
+
+        /* 설정 모달 */
+        .modal-overlay {
+            background-color: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(4px);
+        }
+
+        /* 텍스트 디스플레이 애니메이션 */
+        .text-pop {
+            animation: popIn 0.2s ease-out forwards;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col items-center justify-center relative">
+
+    <!-- 상단: 입력 내용 표시 영역 -->
+    <div id="display-area" class="w-full max-w-4xl mb-6 bg-white border-4 border-blue-200 rounded-2xl h-24 flex items-center px-6 shadow-lg overflow-hidden transition-all duration-300">
+        <span class="text-gray-400 text-xl absolute">여기에 입력한 글자가 표시됩니다...</span>
+        <div id="typed-text" class="text-4xl text-blue-600 font-bold z-10 w-full text-left whitespace-nowrap overflow-x-auto tracking-wide pb-2"></div>
+        <button id="btn-clear" class="absolute right-6 bg-red-100 text-red-500 px-4 py-2 rounded-xl text-lg hover:bg-red-200 transition-colors z-20">지우기</button>
+    </div>
+
+    <!-- 중앙: 키보드 영역 -->
+    <div class="keyboard-container w-full" id="keyboard">
+        <!-- JS로 렌더링 됨 -->
+    </div>
+
+    <!-- 하단/우측: 설정 버튼 -->
+    <button id="btn-settings" class="fixed bottom-6 right-6 bg-indigo-500 text-white p-4 rounded-full shadow-xl hover:bg-indigo-600 transition-transform hover:scale-110">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+    </button>
+
+    <!-- 설정 모달창 -->
+    <div id="settings-modal" class="fixed inset-0 modal-overlay flex items-center justify-center hidden z-50">
+        <div class="bg-white rounded-3xl p-8 max-w-md w-full shadow-2xl transform transition-all">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6 flex items-center">
+                <span class="mr-2">⚙️</span> 선생님 설정
+            </h2>
+            
+            <div class="space-y-6">
+                <!-- 효과 설정 -->
+                <div class="bg-gray-50 p-5 rounded-2xl">
+                    <label class="block text-xl text-gray-700 font-bold mb-3">🎨 키보드 누름 효과</label>
+                    <div class="space-y-3">
+                        <label class="flex items-center space-x-3 cursor-pointer p-2 rounded-lg hover:bg-gray-200">
+                            <input type="radio" name="effect" value="effect-color" class="w-5 h-5 text-indigo-600" checked>
+                            <span class="text-lg text-gray-700">노란색 하이라이트 (기본)</span>
+                        </label>
+                        <label class="flex items-center space-x-3 cursor-pointer p-2 rounded-lg hover:bg-gray-200">
+                            <input type="radio" name="effect" value="effect-zoom" class="w-5 h-5 text-indigo-600">
+                            <span class="text-lg text-gray-700">팝업 확대 (크게 튀어오름)</span>
+                        </label>
+                        <label class="flex items-center space-x-3 cursor-pointer p-2 rounded-lg hover:bg-gray-200">
+                            <input type="radio" name="effect" value="effect-neon" class="w-5 h-5 text-indigo-600">
+                            <span class="text-lg text-gray-700">파란색 네온 불빛</span>
+                        </label>
+                        <label class="flex items-center space-x-3 cursor-pointer p-2 rounded-lg hover:bg-gray-200">
+                            <input type="radio" name="effect" value="effect-rainbow" class="w-5 h-5 text-indigo-600">
+                            <span class="text-lg text-gray-700">무지개 색상 변환</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 표시 설정 -->
+                <div class="bg-gray-50 p-5 rounded-2xl">
+                    <label class="block text-xl text-gray-700 font-bold mb-3">📝 화면 표시 설정</label>
+                    <label class="flex items-center space-x-3 cursor-pointer">
+                        <input type="checkbox" id="toggle-display" class="w-6 h-6 rounded text-indigo-600" checked>
+                        <span class="text-lg text-gray-700">상단에 입력한 글자 표시하기</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="mt-8 flex justify-end">
+                <button id="btn-close-settings" class="bg-indigo-500 hover:bg-indigo-600 text-white text-xl font-bold py-3 px-8 rounded-xl transition-colors">
+                    확인 및 닫기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 키보드 레이아웃 데이터 ---
+        const keyboardLayout = [
+            [
+                { code: 'Backquote', main: '~', sub: '`' },
+                { code: 'Digit1', main: '!', sub: '1' },
+                { code: 'Digit2', main: '@', sub: '2' },
+                { code: 'Digit3', main: '#', sub: '3' },
+                { code: 'Digit4', main: '$', sub: '4' },
+                { code: 'Digit5', main: '%', sub: '5' },
+                { code: 'Digit6', main: '^', sub: '6' },
+                { code: 'Digit7', main: '&', sub: '7' },
+                { code: 'Digit8', main: '*', sub: '8' },
+                { code: 'Digit9', main: '(', sub: '9' },
+                { code: 'Digit0', main: ')', sub: '0' },
+                { code: 'Minus', main: '_', sub: '-' },
+                { code: 'Equal', main: '+', sub: '=' },
+                { code: 'Backspace', main: '지우기' }
+            ],
+            [
+                { code: 'Tab', main: 'Tab' },
+                { code: 'KeyQ', eng: 'Q', kor: 'ㅂ' },
+                { code: 'KeyW', eng: 'W', kor: 'ㅈ' },
+                { code: 'KeyE', eng: 'E', kor: 'ㄷ' },
+                { code: 'KeyR', eng: 'R', kor: 'ㄱ' },
+                { code: 'KeyT', eng: 'T', kor: 'ㅅ' },
+                { code: 'KeyY', eng: 'Y', kor: 'ㅛ' },
+                { code: 'KeyU', eng: 'U', kor: 'ㅕ' },
+                { code: 'KeyI', eng: 'I', kor: 'ㅑ' },
+                { code: 'KeyO', eng: 'O', kor: 'ㅐ' },
+                { code: 'KeyP', eng: 'P', kor: 'ㅔ' },
+                { code: 'BracketLeft', main: '{', sub: '[' },
+                { code: 'BracketRight', main: '}', sub: ']' },
+                { code: 'Backslash', main: '|', sub: '\\' }
+            ],
+            [
+                { code: 'CapsLock', main: 'Caps Lock' },
+                { code: 'KeyA', eng: 'A', kor: 'ㅁ' },
+                { code: 'KeyS', eng: 'S', kor: 'ㄴ' },
+                { code: 'KeyD', eng: 'D', kor: 'ㅇ' },
+                { code: 'KeyF', eng: 'F', kor: 'ㄹ' },
+                { code: 'KeyG', eng: 'G', kor: 'ㅎ' },
+                { code: 'KeyH', eng: 'H', kor: 'ㅗ' },
+                { code: 'KeyJ', eng: 'J', kor: 'ㅓ' },
+                { code: 'KeyK', eng: 'K', kor: 'ㅏ' },
+                { code: 'KeyL', eng: 'L', kor: 'ㅣ' },
+                { code: 'Semicolon', main: ':', sub: ';' },
+                { code: 'Quote', main: '"', sub: "'" },
+                { code: 'Enter', main: 'Enter ↵' }
+            ],
+            [
+                { code: 'ShiftLeft', main: 'Shift' },
+                { code: 'KeyZ', eng: 'Z', kor: 'ㅋ' },
+                { code: 'KeyX', eng: 'X', kor: 'ㅌ' },
+                { code: 'KeyC', eng: 'C', kor: 'ㅊ' },
+                { code: 'KeyV', eng: 'V', kor: 'ㅍ' },
+                { code: 'KeyB', eng: 'B', kor: 'ㅠ' },
+                { code: 'KeyN', eng: 'N', kor: 'ㅜ' },
+                { code: 'KeyM', eng: 'M', kor: 'ㅡ' },
+                { code: 'Comma', main: '<', sub: ',' },
+                { code: 'Period', main: '>', sub: '.' },
+                { code: 'Slash', main: '?', sub: '/' },
+                { code: 'ShiftRight', main: 'Shift' }
+            ],
+            [
+                { code: 'ControlLeft', main: 'Ctrl' },
+                { code: 'MetaLeft', main: 'Win' },
+                { code: 'AltLeft', main: 'Alt' },
+                { code: 'Space', main: '스페이스바 (띄어쓰기)' },
+                { code: 'AltRight', main: '한/영' },
+                { code: 'ControlRight', main: '한자' }
+            ]
+        ];
+
+        // --- 상태 변수 ---
+        let currentEffect = 'effect-color';
+        let showDisplay = true;
+
+        // --- DOM 요소 ---
+        const keyboardEl = document.getElementById('keyboard');
+        const typedTextEl = document.getElementById('typed-text');
+        const displayArea = document.getElementById('display-area');
+        const btnClear = document.getElementById('btn-clear');
+        const modal = document.getElementById('settings-modal');
+        const btnSettings = document.getElementById('btn-settings');
+        const btnCloseSettings = document.getElementById('btn-close-settings');
+        const effectRadios = document.querySelectorAll('input[name="effect"]');
+        const toggleDisplay = document.getElementById('toggle-display');
+
+        // --- 키보드 렌더링 함수 ---
+        function renderKeyboard() {
+            keyboardEl.innerHTML = '';
+            
+            keyboardLayout.forEach(row => {
+                const rowEl = document.createElement('div');
+                rowEl.className = 'keyboard-row';
+
+                row.forEach(key => {
+                    const keyEl = document.createElement('div');
+                    keyEl.className = 'key';
+                    keyEl.setAttribute('data-code', key.code);
+
+                    if (key.eng && key.kor) {
+                        // 영문+한글 키
+                        keyEl.classList.add('key-dual');
+                        keyEl.innerHTML = `
+                            <span class="eng">${key.eng}</span>
+                            <span class="kor">${key.kor}</span>
+                        `;
+                    } else if (key.sub) {
+                        // 특수문자 + 숫자 (예: ! 1)
+                        keyEl.classList.add('key-dual');
+                        keyEl.innerHTML = `
+                            <span class="eng" style="font-size:0.9rem;">${key.main}</span>
+                            <span class="kor" style="color:#334155;">${key.sub}</span>
+                        `;
+                    } else {
+                        // 단일 문자 (Enter, Space 등)
+                        keyEl.innerText = key.main;
+                    }
+
+                    rowEl.appendChild(keyEl);
+                });
+
+                keyboardEl.appendChild(rowEl);
+            });
+        }
+
+        // --- 키보드 이벤트 처리 ---
+        let activeKeys = new Set(); // 동시에 여러 키 누르는 것 처리
+
+        window.addEventListener('keydown', (e) => {
+            // 브라우저 기본 단축키(새로고침, 개발자도구 등) 제외하고 기본 동작 방지
+            if (!['F5', 'F12'].includes(e.code) && !e.ctrlKey) {
+                e.preventDefault();
+            }
+
+            const code = e.code;
+            if (activeKeys.has(code)) return; // 이미 눌린 키면 무시 (반복 입력 방지)
+            activeKeys.add(code);
+
+            // 화면의 키 찾기
+            const keyEl = document.querySelector(`.key[data-code="${code}"]`);
+            if (keyEl) {
+                keyEl.classList.add('active-base');
+                keyEl.classList.add(currentEffect);
+            }
+
+            // 텍스트 디스플레이 업데이트
+            if (showDisplay) {
+                handleTextInput(e);
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            const code = e.code;
+            activeKeys.delete(code);
+
+            const keyEl = document.querySelector(`.key[data-code="${code}"]`);
+            if (keyEl) {
+                keyEl.classList.remove('active-base');
+                keyEl.classList.remove(currentEffect);
+            }
+        });
+
+        // 텍스트 입력 처리 함수
+        function handleTextInput(e) {
+            // 문자열이 길어지면 자동 스크롤
+            const scrollRight = () => {
+                setTimeout(() => {
+                    typedTextEl.scrollLeft = typedTextEl.scrollWidth;
+                }, 10);
+            };
+
+            if (e.code === 'Backspace') {
+                typedTextEl.innerText = typedTextEl.innerText.slice(0, -1);
+            } else if (e.code === 'Space') {
+                typedTextEl.innerHTML += '&nbsp;';
+                scrollRight();
+            } else if (e.code === 'Enter') {
+                // 엔터 입력시 초기화 또는 띄어쓰기로 처리 (여기서는 기호로 표시)
+                typedTextEl.innerHTML += ' ↵ ';
+                scrollRight();
+            } else if (e.key.length === 1) { // 일반 문자(한글, 영문, 숫자 등)
+                // Span으로 감싸서 애니메이션 효과 부여
+                const span = document.createElement('span');
+                span.className = 'inline-block text-pop';
+                span.innerText = e.key;
+                typedTextEl.appendChild(span);
+                scrollRight();
+            }
+        }
+
+        // 지우기 버튼
+        btnClear.addEventListener('click', () => {
+            typedTextEl.innerHTML = '';
+        });
+
+        // --- 설정 모달 로직 ---
+        btnSettings.addEventListener('click', () => {
+            modal.classList.remove('hidden');
+        });
+
+        btnCloseSettings.addEventListener('click', () => {
+            modal.classList.add('hidden');
+            
+            // 라디오 버튼 값 가져오기
+            const selectedEffect = document.querySelector('input[name="effect"]:checked').value;
+            currentEffect = selectedEffect;
+
+            // 표시 설정 가져오기
+            showDisplay = toggleDisplay.checked;
+            if (showDisplay) {
+                displayArea.classList.remove('opacity-0', 'pointer-events-none');
+                displayArea.classList.add('opacity-100');
+            } else {
+                displayArea.classList.remove('opacity-100');
+                displayArea.classList.add('opacity-0', 'pointer-events-none');
+            }
+        });
+
+        // 초기화
+        renderKeyboard();
+    </script>
+</body>
+</html>
